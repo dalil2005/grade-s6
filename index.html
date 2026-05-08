@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculateur de Moyennes - S5 & S6</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+        h1, h2 { text-align: center; color: #2c3e50; }
+        .semester {
+            margin-bottom: 40px;
+            background-color: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th { background-color: #2980b9; color: white; }
+        input[type="number"] {
+            width: 75px;
+            text-align: center;
+            border: 1px solid #aaa;
+            border-radius: 4px;
+            padding: 5px;
+        }
+        .results {
+            margin-top: 40px;
+            background-color: #ecf0f1;
+            padding: 30px;
+            border-radius: 12px;
+            border: 2px solid #3498db;
+        }
+        .grade-box {
+            padding: 18px;
+            margin: 15px 0;
+            border-radius: 8px;
+            background-color: white;
+            font-size: 1.15em;
+        }
+        .avg-good { color: #27ae60; font-weight: bold; font-size: 1.4em; }
+        .avg-bad  { color: #c0392b; font-weight: bold; font-size: 1.4em; }
+        .highlight { background-color: #d5f4e6; font-weight: bold; }
+        .module-grade { font-weight: bold; }
+        .na { color: #777; font-style: italic; }
+        label { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Calculateur de Moyennes</h1>
+    
+    <!-- S5 Average Input -->
+    <div class="semester">
+        <h2>Semestre 5</h2>
+        <p style="text-align:center; font-size:1.1em;">
+            <label>Moyenne Semestre 5 : </label>
+            <input type="number" id="s5-input" min="0" max="20" step="0.01" value="10.43" style="width:100px; font-size:1.1em;">
+            <strong>/ 20</strong>
+        </p>
+    </div>
+
+    <!-- Semestre 6 -->
+    <div class="semester" id="sem6">
+        <h2>Semestre 6</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Module</th>
+                    <th>Coeff</th>
+                    <th>Note Continu (/20)</th>
+                    <th>Note Examen (/20)</th>
+                    <th>Note Module (/20)</th>
+                </tr>
+            </thead>
+            <tbody id="sem6-body"></tbody>
+        </table>
+    </div>
+
+    <!-- Résultats -->
+    <div class="results" id="results"></div>
+
+    <script>
+        const sem6Modules = [
+            {name: "netwwork", coeff: 3, continu: 40, examen: 60},
+            {name: "Système d'Exploitation : Synchronisation et Communication", coeff: 4, continu: 40, examen: 60},
+            {name: "Gestion de Projets", coeff: 4, continu: 40, examen: 60},
+            {name: "Programmation WEB", coeff: 3, continu: 40, examen: 60},
+            {name: "Analyse numérique 2", coeff: 2, continu: 40, examen: 60},
+            {name: "Introduction à la sécurité Informatique", coeff: 2, continu: 40, examen: 60},
+            {name: "Ethique de l'IA", coeff: 2, continu: 0, examen: 100}
+        ];
+
+        const STORAGE_KEY_S5 = 's5_average';
+        const STORAGE_KEY_S6 = 'sem6_grades';
+
+        function populateSem6() {
+            let html = '';
+            sem6Modules.forEach((mod, i) => {
+                html += `
+                    <tr>
+                        <td>${mod.name}</td>
+                        <td>${mod.coeff}</td>
+                        <td>${mod.continu > 0 ? `<input type="number" class="input-note" data-index="${i}" data-type="cc" min="0" max="20" step="0.01">` : '<span class="na">N/A</span>'}</td>
+                        <td>${mod.examen > 0 ? `<input type="number" class="input-note" data-index="${i}" data-type="ex" min="0" max="20" step="0.01">` : '<span class="na">N/A</span>'}</td>
+                        <td id="sem6_mod_${i}" class="module-grade"></td>
+                    </tr>`;
+            });
+            document.getElementById('sem6-body').innerHTML = html;
+        }
+
+        function calculateSem6() {
+            let totalWeighted = 0;
+            let totalCoeff = 0;
+            let details = [];
+
+            sem6Modules.forEach((mod, index) => {
+                const ccEl = document.querySelector(`.input-note[data-index="${index}"][data-type="cc"]`);
+                const exEl = document.querySelector(`.input-note[data-index="${index}"][data-type="ex"]`);
+
+                const cc = ccEl ? parseFloat(ccEl.value) || 0 : 0;
+                const ex = exEl ? parseFloat(exEl.value) || 0 : 0;
+
+                const grade = (cc * mod.continu / 100) + (ex * mod.examen / 100);
+
+                const cell = document.getElementById(`sem6_mod_${index}`);
+                cell.textContent = grade.toFixed(2);
+                cell.style.color = grade >= 10 ? '#27ae60' : '#c0392b';
+
+                totalWeighted += grade * mod.coeff;
+                totalCoeff += mod.coeff;
+                details.push({name: mod.name, grade: grade.toFixed(2)});
+            });
+
+            const avg = totalCoeff > 0 ? (totalWeighted / totalCoeff).toFixed(2) : '0.00';
+            return {avg: parseFloat(avg), details, totalCoeff};
+        }
+
+        function updateResults(s5Avg, s6) {
+            const yearAvg = ((s5Avg + s6.avg) / 2).toFixed(2);
+
+            const html = `
+                <h2>Résultats</h2>
+                
+                <div class="grade-box">
+                    <strong>Semestre 5 :</strong> 
+                    <span class="${s5Avg >= 10 ? 'avg-good' : 'avg-bad'}">${s5Avg.toFixed(2)} / 20</span>
+                </div>
+
+                <div class="grade-box">
+                    <strong>Semestre 6 :</strong> 
+                    <span class="${s6.avg >= 10 ? 'avg-good' : 'avg-bad'}">${s6.avg} / 20</span>
+                    <small>(Coeff total : ${s6.totalCoeff})</small>
+                </div>
+
+                <div class="grade-box highlight">
+                    <strong>Moyenne Annuelle :</strong> 
+                    <span class="${yearAvg >= 10 ? 'avg-good' : 'avg-bad'}">${yearAvg} / 20</span>
+                </div>
+
+                <h3>Détails Semestre 6</h3>
+                <table>
+                    <tr><th>Module</th><th>Note</th></tr>
+                    ${s6.details.map(d => `<tr><td>${d.name}</td><td>${d.grade}</td></tr>`).join('')}
+                </table>
+            `;
+
+            document.getElementById('results').innerHTML = html;
+        }
+
+        function saveData() {
+            const s5 = parseFloat(document.getElementById('s5-input').value) || 0;
+            localStorage.setItem(STORAGE_KEY_S5, s5);
+
+            const grades = {};
+            document.querySelectorAll('.input-note').forEach(input => {
+                grades[`${input.dataset.index}-${input.dataset.type}`] = input.value;
+            });
+            localStorage.setItem(STORAGE_KEY_S6, JSON.stringify(grades));
+        }
+
+        function loadData() {
+            // Load S5
+            const savedS5 = localStorage.getItem(STORAGE_KEY_S5);
+            if (savedS5) {
+                document.getElementById('s5-input').value = parseFloat(savedS5).toFixed(2);
+            }
+
+            // Load S6
+            const savedS6 = localStorage.getItem(STORAGE_KEY_S6);
+            if (savedS6) {
+                const grades = JSON.parse(savedS6);
+                document.querySelectorAll('.input-note').forEach(input => {
+                    const key = `${input.dataset.index}-${input.dataset.type}`;
+                    if (grades[key]) input.value = grades[key];
+                });
+            }
+        }
+
+        function init() {
+            populateSem6();
+            loadData();
+
+            const s5Avg = parseFloat(document.getElementById('s5-input').value) || 10.43;
+            const s6 = calculateSem6();
+            updateResults(s5Avg, s6);
+
+            // Events
+            document.getElementById('s5-input').addEventListener('input', () => {
+                const newS5 = parseFloat(document.getElementById('s5-input').value) || 0;
+                const s6Data = calculateSem6();
+                updateResults(newS5, s6Data);
+                saveData();
+            });
+
+            document.querySelectorAll('.input-note').forEach(input => {
+                input.addEventListener('input', () => {
+                    const s5Avg = parseFloat(document.getElementById('s5-input').value) || 0;
+                    const s6Data = calculateSem6();
+                    updateResults(s5Avg, s6Data);
+                    saveData();
+                });
+            });
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
